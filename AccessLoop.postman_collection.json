@@ -304,6 +304,178 @@
       ]
     },
     {
+      "name": "Trip planning (Project 3)",
+      "description": "Place search and step-free routes. Routes come from Transitous; every route is checked against AccessLoop's open barrier reports.",
+      "item": [
+        {
+          "name": "Places: Union Station",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places?q=union station",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "union station"
+                }
+              ]
+            },
+            "description": "Stops, stations, streets and places from Transitous, in and around Toronto."
+          },
+          "response": []
+        },
+        {
+          "name": "Places: stop number 1001",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places?q=1001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "1001"
+                }
+              ]
+            },
+            "description": "A stop number on its own also searches AccessLoop's stop list, so every agency's stop 1001 comes first."
+          },
+          "response": []
+        },
+        {
+          "name": "Places: house-number address",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places?q=100 Queen St W",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "100 Queen St W"
+                }
+              ]
+            },
+            "description": "Addresses with a house number also come from Photon (OpenStreetMap)."
+          },
+          "response": []
+        },
+        {
+          "name": "Trip: Union to Kennedy, step-free",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips?from=43.6453,-79.3806&to=43.7323,-79.2637",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "43.6453,-79.3806"
+                },
+                {
+                  "key": "to",
+                  "value": "43.7323,-79.2637"
+                }
+              ]
+            },
+            "description": "Routes from Union Station to Kennedy Station. Each route lists the open barriers where you get on, transfer, get off or walk, and the ones at stops you pass through."
+          },
+          "response": []
+        },
+        {
+          "name": "Trip: any route (step-free off)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips?from=43.6453,-79.3806&to=43.7323,-79.2637&stepFree=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "43.6453,-79.3806"
+                },
+                {
+                  "key": "to",
+                  "value": "43.7323,-79.2637"
+                },
+                {
+                  "key": "stepFree",
+                  "value": "false"
+                }
+              ]
+            },
+            "description": "The same trip without the step-free walking profile."
+          },
+          "response": []
+        },
+        {
+          "name": "Trip outside the area -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips?from=45.4215,-75.6972&to=43.7323,-79.2637",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "45.4215,-75.6972"
+                },
+                {
+                  "key": "to",
+                  "value": "43.7323,-79.2637"
+                }
+              ]
+            },
+            "description": "AccessLoop plans trips in and around Toronto only, so this should fail with 400."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Create and update",
       "item": [
         {
@@ -354,7 +526,7 @@
           ]
         },
         {
-          "name": "Create a report at a new stop (no severity)",
+          "name": "Create a report at a stop from a route (no severity)",
           "request": {
             "method": "POST",
             "header": [
@@ -373,7 +545,7 @@
                 "reports"
               ]
             },
-            "description": "Reports at a stop that AccessLoop may not have saved yet. The server reuses a saved stop with the same name nearby, or adds the stop. With no severity, the barrier type sets it.",
+            "description": "Reports at a stop that AccessLoop may not have saved yet, the way the report pop-up does from a planned route. The server reuses a saved stop with the same name nearby, or adds the stop. With no severity, the barrier type sets it.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"categoryId\": 5,\n  \"place\": {\n    \"name\": \"The Gore Rd n/of Castlemore Rd\",\n    \"lat\": 43.79748,\n    \"lng\": -79.68372\n  },\n  \"description\": \"Snow bank between the curb and the bus door.\"\n}",

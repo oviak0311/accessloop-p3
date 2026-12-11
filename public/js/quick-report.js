@@ -1,19 +1,29 @@
 // Quick report pop-up: one page (where it is, what it is, anything else), then the edit key.
-// Opens from the floating + Report button or a barrier's card, as a dialog over the dimmed map,
-// so riders never leave the map. The browser's <dialog> keeps keyboard focus inside it, closes
-// it on Escape and announces it to screen readers.
+// Opens from the floating + Report button, a barrier's card, or a stop on your route, as a
+// dialog over the dimmed map, so riders never leave the map or their route. The browser's
+// <dialog> keeps keyboard focus inside it, closes it on Escape and announces it to screen readers.
 // Riders aren't asked about severity anywhere: the barrier type sets it (see defaultSeverity in
 // lib/rules.js), and only the accessibility team sees it, to sort their queue.
 import { api } from './api.js';
 import { esc, icon, barrierIcon, stopDetails, KIND_ORDER } from './ui.js';
 import { createCombobox } from './combobox.js';
 
-export function createQuickReport({ root, button, onSubmitted, onOpen }) {
+// A stop from a planned route, which AccessLoop may not have saved yet.
+// The server matches it to a saved stop nearby, or adds it, when the report is sent.
+export const routeStop = ({ name, lat, lng, stopCode = null, mode = null, typeLabel = 'Stop on your route' }) => ({
+  id: null,
+  label: name,
+  typeLabel,
+  code: stopCode,
+  place: { name, lat, lng, code: stopCode, mode },
+});
+
+export function createQuickReport({ root, button, getRouteStops, onSubmitted, onOpen }) {
   const state = {};
   let categories = null;
   let categoryError = null;
 
-  // `preset` is a saved station or stop ({ id, label, … }).
+  // `preset` is a saved stop ({ id, label, … }) or a stop made with routeStop().
   function reset(preset) {
     Object.assign(state, {
       step: 'form',
@@ -137,7 +147,7 @@ export function createQuickReport({ root, button, onSubmitted, onOpen }) {
         </div>
         <p class="key-help" role="status">${state.copied === 'selected' ? 'The key is selected. Press Ctrl+C (or ⌘C on a Mac) to copy it.' : ''}</p>
       </section>
-      <button type="button" class="button" data-action="close">Back to the map</button>
+      <button type="button" class="button" data-action="close">${getRouteStops?.() ? 'Back to your route' : 'Back to the map'}</button>
       <a class="text-link" href="barrier.html?id=${report.id}">View your report ${icon('arrow', 16)}</a>
     </div>`;
   }
@@ -148,7 +158,8 @@ export function createQuickReport({ root, button, onSubmitted, onOpen }) {
   }
 
   // ---------- Stop search ----------
-  // Searches the stations and stops saved in AccessLoop's database.
+  // Searches the stations and stops saved in AccessLoop's database. Since Project 2 that's every
+  // stop from six agencies, so a stop on a planned route is reported with routeStop() instead.
 
   const searchStops = (q) => api(`/locations?q=${encodeURIComponent(q)}&limit=8`);
 
@@ -186,9 +197,10 @@ export function createQuickReport({ root, button, onSubmitted, onOpen }) {
     submitButton.disabled = true;
     submitButton.textContent = 'Sending…';
     try {
+      const where = state.location.id ? { locationId: state.location.id } : { place: state.location.place };
       state.created = await api('/reports', {
         method: 'POST',
-        body: { categoryId: state.categoryId, locationId: state.location.id, description: state.description.trim() || null },
+        body: { categoryId: state.categoryId, ...where, description: state.description.trim() || null },
       });
       state.step = 'done';
       render();
@@ -244,7 +256,7 @@ export function createQuickReport({ root, button, onSubmitted, onOpen }) {
     e.preventDefault();
     submit(e.target);
   });
-  // Runs however the dialog closes: the X, Escape, "Back to the map" or a click outside.
+  // Runs however the dialog closes: the X, Escape, "Back to your route" or a click outside.
   root.addEventListener('close', () => {
     button.setAttribute('aria-expanded', 'false');
     // The browser returns focus to whatever opened the dialog; if that's gone, use the Report button.

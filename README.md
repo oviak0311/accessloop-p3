@@ -1,10 +1,10 @@
 # AccessLoop
 
-A database-driven web app where transit riders report accessibility barriers, such as broken elevators, icy stops and missing shelters, and see which problems keep coming back.
+A data-driven web app where transit riders plan step-free trips, see the accessibility barriers other riders have reported on every route, and report what they find, such as broken elevators, icy stops and missing shelters.
 
-**Stack:** HTML, CSS, JavaScript · Leaflet maps · Node.js + Express 5 · PostgreSQL on Neon · Prisma 6 · Vercel
+**Stack:** HTML, CSS, JavaScript · Leaflet maps · Node.js + Express 5 · PostgreSQL on Neon · Prisma 6 · Transitous trip planner · Photon address search · Vercel
 
-**Project 2 version (DESN 31927, Persistent Data).** This version is the reporting and database core: riders report barriers, confirm or correct them, and the accessibility team updates their status. At my instructor's suggestion, step-free trip planning (Transitous) and place search (Photon) are part of Project 3 instead.
+**Project 3 version (DESN 31927, System Design Remix).** Project 2 built the reporting and database core: riders report barriers, confirm or correct them, and the accessibility team updates their status. Project 3 combines that database with two outside APIs to make something neither does alone: step-free trip planning from [Transitous](https://transitous.org), with every route checked against AccessLoop's open reports, so riders see a broken elevator on their route before they leave. The map's floating card now has two tools, **Plan a trip** and **Check a stop**, and the trip planner also understands the stop numbers on the poles, from AccessLoop's list of about 22,000 stops.
 
 ---
 
@@ -15,12 +15,14 @@ accessloop/
 ├── server.js            Express app: API routes, static files, error handling
 ├── routes/
 │   ├── api.js           Public routes: reports, responses, stop search, insights
+│   ├── trips.js         Trip planning: routes from Transitous, checked for barriers; place and address search
 │   └── admin.js         Admin routes (need the admin passcode)
 ├── lib/
 │   ├── rules.js         Status and editing rules, labels
 │   ├── format.js        Builds titles, "last confirmed", flags and other derived values
 │   ├── http.js          Errors, input checks, edit key hashing
 │   ├── stops.js         Matching and sorting stations and stops
+│   ├── geo.js           Distances and route lines, for finding barriers on a route
 │   └── prisma.js        Shared database client
 ├── prisma/
 │   ├── schema.prisma    Database schema (5 tables)
@@ -29,7 +31,8 @@ accessloop/
 │   ├── build-stops.js   Builds that list from six transit agencies' open data
 │   └── data/stops.json  The list: about 22,000 stations and stops
 ├── public/              Front end (plain HTML, CSS and JavaScript, no build step)
-│   ├── index.html       The map: browse barriers, check a stop, report without leaving the map
+│   ├── index.html       The map: browse barriers, plan a trip, report without leaving the map
+│   ├── trip.html        Old address for trip planning; sends visitors to index.html
 │   ├── report.html      Full report form in three steps
 │   ├── explore.html     Every report on a map, with floating filters
 │   ├── barrier.html     One barrier: status, responses, timeline, location history
@@ -37,9 +40,9 @@ accessloop/
 │   ├── admin.html       Accessibility team tools (needs the passcode)
 │   ├── css/styles.css   Styles ported from the Figma design
 │   ├── js/              One script per page, plus shared parts: api.js, ui.js, mapbase.js,
-│   │                    pins.js (map pins), sheet.js (details card / bottom sheet), combobox.js (search
-│   │                    suggestions), barrier-card.js, pin-card.js (barrier card on its pin),
-│   │                    quick-report.js (report pop-up)
+│   │                    pins.js (map pins), sheet.js (results card / bottom sheet), combobox.js (search
+│   │                    suggestions), journey.js (route cards), barrier-card.js, pin-card.js (barrier card
+│   │                    on its pin), quick-report.js (report pop-up)
 │   ├── fonts/           DM Sans (self-hosted)
 │   └── vendor/leaflet/  Leaflet 1.9.4 map library
 ├── AccessLoop.postman_collection.json
@@ -68,6 +71,8 @@ npm install
 2. On the project dashboard, click **Connect**.
 3. Copy the connection string **with connection pooling on**. Its host contains `-pooler`.
 4. Turn pooling off and copy the second string. It's the same, without `-pooler`.
+
+**Project 3 copy:** instead of a new project, open the Project 2 project in Neon, go to **Branches → New branch**, and branch from `main`. The branch starts as a copy of the Project 2 database (tables, stops and reports), so steps 4 to 6 below are already done, and Project 3 can change it without touching the Project 2 site. Copy the branch's two connection strings the same way.
 
 ### 3. Add your secrets
 
@@ -163,7 +168,7 @@ The **Rule checks** folder holds requests that should fail, such as a wrong edit
 
 1. Push the project to GitHub. Check that `.env` is **not** in the repo.
 2. In Vercel, click **Add New → Project** and import the repo.
-3. Under **Environment Variables**, add `DATABASE_URL`, `DIRECT_URL` and `ADMIN_PASSCODE`.
+3. Under **Environment Variables**, add `DATABASE_URL`, `DIRECT_URL` and `ADMIN_PASSCODE`. Optionally add `APP_CONTACT` (your repo's URL), which is sent to Transitous as the contact its usage policy asks for.
 4. Click **Deploy**.
 
 Vercel runs the Express app from `server.js` and serves `public/` directly. The tables already exist in Neon from step 4, so the deployed app uses the same database.
@@ -175,33 +180,45 @@ Vercel runs the Express app from `server.js` and serves `public/` directly. The 
 Every page is a plain HTML file in `public/` with one JavaScript module. Pages get their data from the API with `fetch`, so nothing is hard-coded.
 
 **Map-first layout.** The map and Explore pages work like a navigation app: the map fills the screen, and everything else floats over it.
-- **Home page: check a station or stop.** A floating card at the top left searches the stations and stops saved in the database, with suggestions as you type. Choosing one opens its open barriers, or a short "nothing reported here" card with a button to report one.
-- **Choosing a pin opens a small card on the pin itself**, like tapping an alert in Waze: the barrier, its status, "Still broken" / "Fixed", and links to the full report and to report something else there. The map stays usable: choose another pin to move the card, or close it with the X, Escape or a click on the map, and keyboard focus goes back to the pin. Barriers in Explore's list open the same way, so the list stays on the left. If the stop is inside a numbered bubble, the map zooms in to its pin first.
-- **Browsing and filtering every barrier lives in Explore**, where the search, the filters and the list share a floating card on the left that folds away. Insights is linked from Explore and the footer rather than the main navigation.
-- A floating **+ Report** button opens the **report pop-up** in the middle of the screen, with the map dimmed behind it. It's **one page**: where it is, what it is (11 barrier types as chips), and anything else riders should know, then the edit key. It fits a 720px-tall laptop screen without scrolling. Riders never leave the map. Escape, the X or a click on the dimmed map closes it; a click outside never throws away a report being filled in or the edit key.
-  - **"Where is it?" is a search box.** It finds the stations and stops saved in the database, by name, line or stop number. A line underneath confirms the stop.
+- **Home page: two tools in one card.** A floating card at the top left has two tabs. **Plan a trip** has a start and a destination, both with suggestions as you type, plus a swap button, a step-free option and a departure time. Choose only a destination and it plans from your location. After planning, the card shrinks to a one-line summary you can click to edit, and a Clear button gives the whole map back. **Check a stop** searches AccessLoop's stations and stops by name or stop number and opens that stop: its open barriers, or a card with "Report a barrier here" and "Plan a trip here". A planned trip stays on the map while you check a stop.
+- **Results appear in the same left column, under the planner, only when there's something to show:** route options (fewest barriers first), then the chosen route step by step, with its barriers, stops and transfers. On the map, the chosen route is highlighted, the others turn grey and unrelated pins fade. The rest of the time the map has the whole screen.
+- **Choosing a pin opens a small card on the pin itself**, like tapping an alert in Waze: the barrier, its status, "Still broken" / "Fixed", and links to the full report, to report something else there, or to plan a trip there. The map stays usable: choose another pin to move the card, or close it with the X, Escape or a click on the map, and keyboard focus goes back to the pin. Barriers in a route's steps and in Explore's list open the same way, so the route or the list stays on the left. If the stop is inside a numbered bubble, the map zooms in to its pin first.
+- **Browsing and filtering every barrier lives in Explore**, where the search, the filters and the list share a floating card on the left that folds away. Insights has its own tab in the main navigation.
+- A floating **+ Report** button opens the **report pop-up** in the middle of the screen, with the map dimmed behind it. It's **one page**: where it is, what it is (11 barrier types as chips), and anything else riders should know, then the edit key. It fits a 720px-tall laptop screen without scrolling. Riders never leave the map or lose their route. Escape, the X or a click on the dimmed map closes it; a click outside never throws away a report being filled in or the edit key.
+  - **"Where is it?" is a search box.** It searches AccessLoop's stations and stops (every stop from six agencies) by name or stop number. A line underneath confirms the stop.
+  - **Reporting from your route:** every ride in a route's steps has "Report a barrier at: Get-on stop / Get-off stop". The pop-up opens with that stop already filled in, so the only thing left to choose is what the barrier is. A stop AccessLoop hasn't saved yet is added when the report is sent (or matched to the one it already knows, such as a station saved by its elevators and entrances).
   - **Riders never see or set severity.** Asking "how bad is it?" slowed reporting down and showing it added clutter, so the barrier type sets it behind the scenes (an elevator out of service is High, a missing bench is Low; see `defaultSeverity` in `lib/rules.js`). Only the accessibility team sees it, in the admin tools, where it helps sort the queue.
-- **On phones**, the stop search shows just its field until you use it, barrier details use a bottom sheet you can drag between three sizes, and the report pop-up fills the screen.
+- **On phones**, the planner shows just the two tabs and the two fields until you use it, results and barrier details use a bottom sheet you can drag between three sizes, and the report pop-up fills the screen.
 
 | Page | What it does |
 |---|---|
-| `index.html` | The map. Pins merge into numbered bubbles when they're close together; tap one to see the barrier in a card on its pin and answer "Still there?". Search for a station or stop to check it before you go. "Locate me" centres the map on you and tells screen readers the closest barrier. `index.html?location=ID` opens a stop, and `index.html?report=1` opens the report pop-up. |
+| `index.html` | The map, the journey planner and Check a stop. Pins merge into numbered bubbles when they're close together; tap one to see the barrier in a card on its pin and answer "Still there?". Plan a trip from any stop, station, address or stop number, or from your location. Step-free routing is on by default. Route options appear as cards under the planner, fewest barriers first; choosing one highlights it on the map, fades unrelated pins, and lists each step with the open barriers where you get on, transfer, get off or walk. "Locate me" centres the map on you and tells screen readers the closest barrier. Links like `index.html?to=lat,lng&toName=…` start a trip, `index.html?location=ID` opens a stop in Check a stop, `index.html?tab=stop` opens Check a stop, and `index.html?report=1` opens the report pop-up. |
+| `trip.html` | Kept so old links work: it forwards to `index.html` with the same trip details. |
 | `report.html` | The full form, in three steps: barrier, location, details. "Use my location" sorts stops by distance. Warns if the same barrier is already open at that spot. Shows the edit key once. |
 | `explore.html` | Every report on a map. Search and filters sit at the top of the left card (behind a Filters button on phones); below them, the card lists the reports in the part of the map you're looking at; choosing one opens its details in a card on its pin. Closed reports show as faded pins. Filters stay in the address bar so a filtered map can be shared. |
 | `barrier.html?id=` | Status, rider responses, status timeline, location history and a small map. The reporter can edit with their key while the status is Reported. |
-| `insights.html` | Totals and four charts, each with a "View as table" option. Linked from Explore and the footer. |
+| `insights.html` | Totals and four charts, each with a "View as table" option. In the main navigation. |
 | `admin.html` | Passcode, queue (needs attention or all open), status updates with notes, duplicates and delete. The passcode is kept only for that browser tab. |
 
 **Privacy:**
 - "Locate me" on the map works out the closest barrier in the browser. The position isn't sent anywhere.
+- Planning from "My location" sends your position to Transitous as the trip's start, and nothing else.
 - "Use my location" in the report flow sends the position to the AccessLoop server once, to find nearby stops. It isn't saved.
+- Trip planning sends the start and destination to Transitous to find routes. AccessLoop doesn't save them.
+- Searching for a street address with a house number ("123 Main St") also sends what you typed to [Photon](https://photon.komoot.io), a free OpenStreetMap address search. It isn't saved either.
 - The browser remembers which barriers you answered for 12 hours, so you don't answer twice by accident. That's stored only in your browser.
 
-**Accessibility:** a skip link on every page and a "Skip the map" link past the pins; every pin can be reached with the keyboard and has a text label; Explore lists every report as text, so nothing depends on seeing the map; the search fields follow the standard combobox pattern (arrow keys, Enter, Escape); the panel's hidden content can't be reached by keyboard while it's closed; colour is never the only cue (each barrier type has its own icon); charts have table versions; animations respect "reduce motion". The pop-up is a native `<dialog>`, so keyboard focus stays inside it and returns to where you were when it closes.
+**Trip planning:** routes come from [Transitous](https://transitous.org), a free, community-run trip planner that covers the TTC, GO Transit, UP Express, YRT and MiWay, with no API key. Its [usage policy](https://transitous.org/api/) asks for non-commercial, open-source apps (hence the MIT licence in `LICENSE`), a link to its [data sources](https://transitous.org/sources/) (shown under the route options), a contact in the User-Agent (set in `routes/trips.js`, or with `APP_CONTACT` in `.env`) and light use. It's a best-effort community service, so the map explains when it's unavailable instead of breaking.
+
+**Accessibility:** a skip link on every page and a "Skip the map" link past the pins; every pin can be reached with the keyboard and has a text label; Explore lists every report as text, so nothing depends on seeing the map; the search fields follow the standard combobox pattern (arrow keys, Enter, Escape); the panel's hidden content can't be reached by keyboard while it's closed; colour is never the only cue (each barrier type has its own icon); charts have table versions; animations respect "reduce motion". Checked with axe (no violations) at desktop and phone sizes, including the planner, barrier details, route options, route details and report pop-up states. The pop-up is a native `<dialog>`, so keyboard focus stays inside it and returns to where you were when it closes.
+
+**Address search:** Transitous's search is strongest on stops, stations and streets, so when what you type starts with a house number ("123 Queen St W"), AccessLoop also asks [Photon](https://photon.komoot.io) by komoot, a free OpenStreetMap search made for search-as-you-type, with no key. Its results are limited to the Toronto area and listed first; the same address from both services is shown once. If Photon is slow or down, the search carries on with Transitous alone. The address lives in `routes/trips.js` (`PHOTON_URL`), so it can be pointed at another Photon server.
+
+**Stop numbers in the trip planner:** riders often know the number on the stop pole better than its name. When what you type in Start or Destination is only a number ("1001"), the place search also looks it up in AccessLoop's own stop list and lists those stops first, each with the agency that runs it, since several agencies use the same numbers. This is the database from Project 2 working with the trip planner from Project 3.
 
 **Map images:** the map uses OpenStreetMap's own tiles, which need no API key. Their [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks for visible attribution (shown in the map's corner) and light use, which fits a student project. The tile address lives in one place, `public/js/mapbase.js`, so it's easy to switch. For example, CARTO's light style needs a free non-commercial key from [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey).
 
-**Credits:** map library [Leaflet](https://leafletjs.com) (BSD-2). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Station and stop list from each agency's open schedule data: TTC data published by the [City of Toronto](https://open.toronto.ca) (contains information licensed under the Open Government Licence – Toronto); GO Transit data from [Metrolinx](https://www.metrolinx.com/en/about-us/open-data) (Open Government Licence – Ontario); MiWay data from the [City of Mississauga](https://www.mississauga.ca/miway-transit/developer-download/); Brampton Transit data; York Region Transit data (contains public transit information made available under [YRT's Open Data Licence](https://www.yrt.ca/en/about-us/open-data-licence-agreement.aspx)); and Durham Region Transit data from [Durham Region](https://durham.ca/en/regional-government/open-data.aspx). AccessLoop is an independent student project and isn't run or endorsed by any of these agencies. Font: DM Sans (SIL Open Font License).
+**Credits:** map library [Leaflet](https://leafletjs.com) (BSD-2). Routes by [Transitous](https://transitous.org) ([data sources](https://transitous.org/sources/)). Address search by [Photon](https://photon.komoot.io) (komoot). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Station and stop list from each agency's open schedule data: TTC data published by the [City of Toronto](https://open.toronto.ca) (contains information licensed under the Open Government Licence – Toronto); GO Transit data from [Metrolinx](https://www.metrolinx.com/en/about-us/open-data) (Open Government Licence – Ontario); MiWay data from the [City of Mississauga](https://www.mississauga.ca/miway-transit/developer-download/); Brampton Transit data; York Region Transit data (contains public transit information made available under [YRT's Open Data Licence](https://www.yrt.ca/en/about-us/open-data-licence-agreement.aspx)); and Durham Region Transit data from [Durham Region](https://durham.ca/en/regional-government/open-data.aspx). AccessLoop is an independent student project and isn't run or endorsed by any of these agencies. Font: DM Sans (SIL Open Font License).
 
 ---
 
@@ -213,9 +230,11 @@ Every page is a plain HTML file in `public/` with one JavaScript module. Pages g
 | GET | `/api/categories` | Barrier types, with each kind's response options |
 | GET | `/api/locations` | Stations and stops, with map coordinates (all of them, about 22,000, if there is no search). Each has its `agency` and stop number (`code`). Search with `q` (name, street, line or stop number) and/or `near=lat,lng` (nearest first), plus `limit` |
 | GET | `/api/locations/:id` | One station or stop |
+| GET | `/api/places` | Place search for trip planning (`q`): stops, stations, streets and places from Transitous, house-number addresses from Photon, and stop numbers from AccessLoop's own stop list, in and around Toronto |
+| GET | `/api/trips` | Routes from `from=lat,lng` to `to=lat,lng`, optional `time`, `arriveBy=true`, `stepFree=false`. Each route lists its barriers |
 | GET | `/api/reports` | Browse reports. Filters: `q`, `locationId`, `categoryId`, `kind`, `severity`, `status` (`open`, `closed` or a status), `limit` |
 | GET | `/api/reports/:id` | One report, with its status timeline, responses and location history |
-| POST | `/api/reports` | Submit a report: `categoryId`, and either `locationId` (a saved stop, which is what the website sends) or `place` (`{ name, lat, lng }` for a stop that isn't saved yet, which is matched to a saved stop nearby or added). Optional `severity` (set from the barrier type if left out) and `description`. Returns the edit key once |
+| POST | `/api/reports` | Submit a report: `categoryId`, and either `locationId` (a saved stop) or `place` (`{ name, lat, lng }` for a stop from a planned route or the place search, which is matched to a saved stop nearby or added). Optional `severity` (set from the barrier type if left out) and `description`. Returns the edit key once |
 | PUT | `/api/reports/:id` | Edit `description` (and `severity`, which the app no longer asks riders for). Needs the `X-Edit-Key` header |
 | POST | `/api/reports/:id/responses` | Rider response: `value` (e.g. `STILL_BROKEN` or `FIXED`) |
 | GET | `/api/insights` | Totals, reports by type, recurring locations, average time to fix, reports per month |

@@ -287,7 +287,7 @@ export function errorMessage(title, text, { retry = true } = {}) {
   </div>`;
 }
 
-// Main navigation. Insights is linked from Explore and the footer instead, to keep this short.
+// Main navigation: the header tabs and the footer links.
 const NAV = [
   { key: 'home', label: 'Map', href: 'index.html' },
   { key: 'explore', label: 'Explore', href: 'explore.html' },
@@ -304,7 +304,7 @@ export const sheetLinksHtml = () => `
     <a href="insights.html">Insights</a>
     <a href="report.html">Full report form</a>
     <a href="admin.html">Accessibility team</a>
-    <a href="https://github.com/oviak0311/accessloop-3">Source code</a>
+    <a href="https://github.com/oviak0311/accessloop-p3">Source code</a>
     <span>An independent shared logbook, not an official transit service.</span>
   </nav>`;
 
@@ -353,7 +353,7 @@ export function mountChrome(active) {
         ${NAV.map((l) => `<a href="${l.href}">${l.label}</a>`).join('')}
         <a href="report.html">Full report form</a>
         <a href="admin.html">Accessibility team</a>
-        <a href="https://github.com/oviak0311/accessloop-3">Source code</a>
+        <a href="https://github.com/oviak0311/accessloop-p3">Source code</a>
       </nav>`;
   }
   fillIcons();

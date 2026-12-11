@@ -5239,4 +5239,82 @@ h2 {
        display: none;
      }
    }
-   
+
+/* ---------- 9. Project 3: two tools in the planner card ----------
+   Plan a trip (Transitous routes checked against reports) and Check a stop (one station or
+   stop from the database). Styled like the header's tabs, with the chosen tool raised. */
+.planner-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 0 16px;
+}
+.planner-tabs[hidden] {
+  display: none;
+}
+.planner-tabs [role="tablist"] {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #eef1f5;
+}
+.planner-tabs [role="tab"] {
+  flex: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--navy);
+  font-weight: 600;
+  cursor: pointer;
+}
+.planner-tabs [role="tab"]:hover {
+  background: #e2e7ee;
+}
+.planner-tabs [role="tab"][aria-selected="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 3px #14213d24, 0 1px 1px #14213d14;
+}
+.planner-tabs .icon-round {
+  flex: 0 0 auto;
+}
+.stop-search-help {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.place-details {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.place-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.place-actions .button,
+.place-actions .secondary-button {
+  margin-top: 0;
+}
+@media (max-width: 800px) {
+  .planner-tabs {
+    padding: 10px 10px 0;
+  }
+  .planner-tabs [role="tab"] {
+    min-height: 38px;
+    font-size: 15px;
+  }
+  /* Compact until it's in use, like the trip fields above it */
+  .stop-search:not(:focus-within) .stop-search-help {
+    display: none;
+  }
+}
