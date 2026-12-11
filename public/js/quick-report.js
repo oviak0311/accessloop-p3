@@ -1,4 +1,5 @@
 // Quick report pop-up: one page (where it is, what it is, anything else), then the edit key.
+// During a planned trip it offers the stops on your route first (Project 3).
 // Opens from the floating + Report button, a barrier's card, or a stop on your route, as a
 // dialog over the dimmed map, so riders never leave the map or their route. The browser's
 // <dialog> keeps keyboard focus inside it, closes it on Escape and announces it to screen readers.
@@ -24,11 +25,13 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
   let categoryError = null;
 
   // `preset` is a saved stop ({ id, label, … }) or a stop made with routeStop().
+  // Without one, a planned trip's stops are offered as quick choices (`route`).
   function reset(preset) {
     Object.assign(state, {
       step: 'form',
       categoryId: null,
       location: preset ?? null,
+      route: preset ? null : (getRouteStops?.() ?? null),
       description: '',
       created: null,
       copied: false,
@@ -85,7 +88,8 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
   // Below the search: what to do, or which stop is chosen.
   function whereHelpHtml() {
     const l = state.location;
-    if (!l) return 'Type a station, stop or stop number, then choose it from the list.';
+    if (!l) return state.route ? 'Tap a stop on your route, or type a station, stop or stop number.' : 'Type a station, stop or stop number, then choose it from the list.';
+    if (l.routeIndex != null) return `${icon('check', 16)}<span>${esc(l.label)} · ${esc(ROLE_PHRASES[l.role] ?? 'on your route')}</span>`;
     return `${icon('check', 16)}<span>${stopDetails(l)}</span>`;
   }
   function updateWhereHelp() {
@@ -94,6 +98,30 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
     help.innerHTML = whereHelpHtml();
     help.classList.toggle('is-chosen', Boolean(state.location));
   }
+
+  // The stops on your route as one-tap choices, with the search below for any other stop.
+  const ROLE_PHRASES = { 'Get on': 'where you get on', Change: 'where you change', 'Get off': 'where you get off' };
+  const RAIL_MODES = ['SUBWAY', 'METRO', 'RAIL', 'REGIONAL_RAIL', 'SUBURBAN', 'TRAM', 'HIGHSPEED_RAIL', 'LONG_DISTANCE'];
+  function wherePickerHtml() {
+    const stops = state.route?.stops;
+    if (!stops?.length) return '<label for="qr-search">Where is it?</label>';
+    return `<fieldset class="route-stop-picks">
+        <legend>Where is it? <span>${esc(state.route.title)}</span></legend>
+        <div class="route-stop-grid">
+          ${stops
+            .map(
+              (s, i) => `<label class="quick-chip route-stop-chip">
+              <input type="radio" name="route-stop" value="${i}"${state.location?.routeIndex === i ? ' checked' : ''}>
+              ${icon(RAIL_MODES.includes(s.mode) ? 'station' : 'location', 18)}
+              <span class="route-stop-text"><small>${esc(s.role)}</small><strong>${esc(s.name)}</strong></span>
+            </label>`,
+            )
+            .join('')}
+        </div>
+      </fieldset>
+      <label for="qr-search" class="quick-or">Or search for another stop</label>`;
+  }
+  const clearRoutePick = () => root.querySelectorAll('input[name="route-stop"]').forEach((r) => (r.checked = false));
 
   function formHtml() {
     return `<div class="quick-report-head">
@@ -106,11 +134,11 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
       <div class="safety-note">${icon('info')}<span>Only report when you’re safely stopped.</span></div>
       <form class="quick-report-form" id="quick-report-form" novalidate>
         <div class="quick-search quick-where">
-          <label for="qr-search">Where is it?</label>
+          ${wherePickerHtml()}
           <div class="inline-input">
             ${icon('search', 18)}
             <input id="qr-search" type="search" autocomplete="off" placeholder="Station, stop or stop number"
-              value="${esc(state.location?.label ?? '')}" required aria-describedby="qr-where-help"
+              value="${esc(state.location?.routeIndex == null ? (state.location?.label ?? '') : '')}" aria-describedby="qr-where-help"${state.route?.stops?.length ? '' : ' required'}
               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qr-search-results">
           </div>
           <ul class="journey-suggestions" id="qr-search-results" role="listbox" aria-label="Stops" hidden></ul>
@@ -174,6 +202,7 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
       emptyText: 'No matching stops',
       onChoose: (l) => {
         state.location = l;
+        clearRoutePick();
         root.querySelector('#qr-search').value = l.label;
         root.querySelector('#qr-error').innerHTML = '';
         updateWhereHelp();
@@ -190,7 +219,10 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
     };
     state.description = form.description.value;
     state.categoryId = Number(form.category?.value) || null;
-    if (!state.location) return fail('Search for the stop, then choose it from the list.', root.querySelector('#qr-search'));
+    if (!state.location) {
+      const first = root.querySelector('input[name="route-stop"]') ?? root.querySelector('#qr-search');
+      return fail(state.route ? 'Choose a stop on your route, or search for another one.' : 'Search for the stop, then choose it from the list.', first);
+    }
     if (!state.categoryId) return fail('Choose what the barrier is.', root.querySelector('input[name="category"]'));
 
     const submitButton = form.querySelector('[type="submit"]');
@@ -239,15 +271,26 @@ export function createQuickReport({ root, button, getRouteStops, onSubmitted, on
     else if (target.dataset.action === 'copy') copyKey();
   });
   root.addEventListener('change', (e) => {
+    if (e.target.name === 'route-stop') {
+      // A stop on the route: the server matches it to a saved stop nearby, or adds it.
+      const i = Number(e.target.value);
+      const s = state.route.stops[i];
+      state.location = { ...routeStop(s), routeIndex: i, role: s.role };
+      root.querySelector('#qr-search').value = '';
+      root.querySelector('#qr-error').innerHTML = '';
+      updateWhereHelp();
+    }
     if (e.target.name === 'category') {
       state.categoryId = Number(e.target.value);
       root.querySelector('#qr-error').innerHTML = '';
     }
   });
   root.addEventListener('input', (e) => {
-    // Editing the stop's name after choosing it means a different stop is wanted.
-    if (e.target.id === 'qr-search' && state.location && e.target.value !== state.location.label) {
+    // Editing the stop's name after choosing it, or typing after tapping a route stop, means a
+    // different stop is wanted.
+    if (e.target.id === 'qr-search' && state.location && (state.location.routeIndex != null || e.target.value !== state.location.label)) {
       state.location = null;
+      clearRoutePick();
       updateWhereHelp();
     }
     if (e.target.id === 'qr-description') state.description = e.target.value;

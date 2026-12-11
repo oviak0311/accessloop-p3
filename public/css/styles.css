@@ -5318,3 +5318,62 @@ h2 {
     display: none;
   }
 }
+
+/* Project 3: the stops on your route, offered first in the report pop-up during a trip */
+.route-stop-picks {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.route-stop-picks legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+.route-stop-picks legend span {
+  margin-left: 4px;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.route-stop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.route-stop-chip {
+  min-height: 48px;
+}
+.route-stop-chip > svg,
+.route-stop-chip > .icon {
+  flex: none;
+  color: var(--blue);
+}
+.route-stop-chip .route-stop-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  color: var(--navy);
+  font-weight: 700;
+}
+.route-stop-chip .route-stop-text small {
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.route-stop-chip .route-stop-text strong {
+  overflow-wrap: anywhere;
+}
+.quick-search > label.quick-or {
+  margin: 10px 0 5px;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+@media (max-width: 800px) {
+  .route-stop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

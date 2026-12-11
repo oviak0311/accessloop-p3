@@ -468,13 +468,23 @@ function selectRoute(index) {
   $('route-detail-title')?.focus({ preventScroll: true });
 }
 
-// The stops where you get on, transfer and get off, offered as places to report.
+// The stops where you get on, change and get off on the route you have open (or the one
+// highlighted in the list). + Report offers them first, so a rider on a bus can report one
+// with a tap instead of typing.
 function routeStops() {
   const it = state.plan?.itineraries[state.selected];
   if (!it || !(state.mode === 'route' || state.mode === 'results')) return null;
-  const stops = it.legs.filter((l) => l.transit).flatMap((l) => [l.from, l.to]);
+  const rides = it.legs.filter((l) => l.transit);
+  if (!rides.length) return null;
   const seen = new Set();
-  return stops.filter((s) => (seen.has(s.name) ? false : seen.add(s.name))).map((s) => ({ name: s.name, lat: s.lat, lng: s.lng }));
+  const stops = rides
+    .flatMap((leg, i) => [
+      { ...leg.from, mode: leg.mode, role: i === 0 ? 'Get on' : 'Change' },
+      { ...leg.to, mode: leg.mode, role: i === rides.length - 1 ? 'Get off' : 'Change' },
+    ])
+    .filter((s) => (seen.has(s.name) ? false : seen.add(s.name)))
+    .map(({ name, lat, lng, stopCode, mode, role }) => ({ name, lat, lng, stopCode, mode, role }));
+  return { title: state.mode === 'route' ? 'Stops on your route' : 'Stops on the highlighted route', stops };
 }
 
 // ---------- Check a stop ----------
