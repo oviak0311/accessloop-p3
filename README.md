@@ -214,6 +214,8 @@ Every page is a plain HTML file in `public/` with one JavaScript module. Pages g
 
 **Address search:** Transitous's search is strongest on stops, stations and streets, so when what you type starts with a house number ("123 Queen St W"), AccessLoop also asks [Photon](https://photon.komoot.io) by komoot, a free OpenStreetMap search made for search-as-you-type, with no key. Its results are limited to the Toronto area and listed first; the same address from both services is shown once. If Photon is slow or down, the search carries on with Transitous alone. The address lives in `routes/trips.js` (`PHOTON_URL`), so it can be pointed at another Photon server.
 
+**Area covered:** trips, place search and the stop list cover Toronto and the regions around it, south to Hamilton (`SERVICE_AREA` in `lib/rules.js`, with a copy in `public/js/home.js`). Project 3 moved the south edge from Oakville down to Hamilton so trips to Burlington and Hamilton work, along with their GO stations. Hamilton's and Burlington's own buses aren't in AccessLoop's stop list, but Transitous still plans trips on them.
+
 **Stop numbers in the trip planner:** riders often know the number on the stop pole better than its name. When what you type in Start or Destination is only a number ("1001"), the place search also looks it up in AccessLoop's own stop list and lists those stops first, each with the agency that runs it, since several agencies use the same numbers. This is the database from Project 2 working with the trip planner from Project 3.
 
 **Map images:** the map uses OpenStreetMap's own tiles, which need no API key. Their [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks for visible attribution (shown in the map's corner) and light use, which fits a student project. The tile address lives in one place, `public/js/mapbase.js`, so it's easy to switch. For example, CARTO's light style needs a free non-commercial key from [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey).
@@ -230,7 +232,7 @@ Every page is a plain HTML file in `public/` with one JavaScript module. Pages g
 | GET | `/api/categories` | Barrier types, with each kind's response options |
 | GET | `/api/locations` | Stations and stops, with map coordinates (all of them, about 22,000, if there is no search). Each has its `agency` and stop number (`code`). Search with `q` (name, street, line or stop number) and/or `near=lat,lng` (nearest first), plus `limit` |
 | GET | `/api/locations/:id` | One station or stop |
-| GET | `/api/places` | Place search for trip planning (`q`): stops, stations, streets and places from Transitous, house-number addresses from Photon, and stop numbers from AccessLoop's own stop list, in and around Toronto |
+| GET | `/api/places` | Place search for trip planning (`q`): stops, stations, streets and places from Transitous, house-number addresses from Photon, and stop numbers from AccessLoop's own stop list, in the Toronto and Hamilton area |
 | GET | `/api/trips` | Routes from `from=lat,lng` to `to=lat,lng`, optional `time`, `arriveBy=true`, `stepFree=false`. Each route lists its barriers |
 | GET | `/api/reports` | Browse reports. Filters: `q`, `locationId`, `categoryId`, `kind`, `severity`, `status` (`open`, `closed` or a status), `limit` |
 | GET | `/api/reports/:id` | One report, with its status timeline, responses and location history |

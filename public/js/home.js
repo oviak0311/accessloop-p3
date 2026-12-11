@@ -38,7 +38,7 @@ import {
 
 mountChrome('home');
 
-const AREA = { minLat: 43.4, maxLat: 44.3, minLng: -80.1, maxLng: -78.8 }; // Toronto and around
+const AREA = { minLat: 43.15, maxLat: 44.3, minLng: -80.1, maxLng: -78.8 }; // Toronto and around, south to Hamilton (same as SERVICE_AREA)
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = () => window.innerWidth <= 800;
 const inArea = (p) => p.lat >= AREA.minLat && p.lat <= AREA.maxLat && p.lng >= AREA.minLng && p.lng <= AREA.maxLng;
@@ -373,7 +373,7 @@ for (const key of ['from', 'to']) {
     idPrefix: `${key}-place`,
     search: searchPlaces,
     renderItem: placeItem,
-    emptyText: 'No matching places in or around Toronto',
+    emptyText: 'No matching places in the Toronto or Hamilton area',
     onChoose: (p) => {
       setPlace(key, p);
       els.plannerError.innerHTML = '';

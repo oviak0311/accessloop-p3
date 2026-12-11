@@ -328,7 +328,7 @@
                 }
               ]
             },
-            "description": "Stops, stations, streets and places from Transitous, in and around Toronto."
+            "description": "Stops, stations, streets and places from Transitous, in the Toronto and Hamilton area."
           },
           "response": []
         },
@@ -469,7 +469,7 @@
                 }
               ]
             },
-            "description": "AccessLoop plans trips in and around Toronto only, so this should fail with 400."
+            "description": "AccessLoop plans trips in the Toronto and Hamilton area only, so this should fail with 400."
           },
           "response": []
         }

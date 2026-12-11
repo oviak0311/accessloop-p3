@@ -24,8 +24,8 @@ const USER_AGENT = `AccessLoop/3.0 (${process.env.APP_CONTACT || 'https://github
 const SOURCES_URL = 'https://transitous.org/sources/';
 const TIMEOUT_MS = 15000;
 
-// Trips are planned in and around Toronto only.
-const AREA = SERVICE_AREA; // Toronto and around
+// Trips are planned in and around Toronto, south to Hamilton.
+const AREA = SERVICE_AREA; // Toronto and around, south to Hamilton
 const TORONTO = '43.70,-79.40';
 
 // How close a barrier has to be to count as "on your route".
@@ -54,7 +54,7 @@ function parsePoint(value, name) {
     throw new HttpError(400, `Choose a ${name} from the list.`);
   }
   if (lat < AREA.minLat || lat > AREA.maxLat || lng < AREA.minLng || lng > AREA.maxLng) {
-    throw new HttpError(400, 'AccessLoop plans trips in and around Toronto. Choose a place in that area.');
+    throw new HttpError(400, 'AccessLoop plans trips in the Toronto and Hamilton area. Choose a place in that area.');
   }
   return { lat, lng };
 }
